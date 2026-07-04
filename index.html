@@ -1,0 +1,1191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no" />
+<title>Fenwick — Chess</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #1B211C;
+    --panel: #232A23;
+    --panel-2: #2B332C;
+    --line: #394036;
+    --board-light: #ECE2CC;
+    --board-dark: #7E6A4E;
+    --sq-last-light: #E4D385;
+    --sq-last-dark: #A98A3E;
+    --sq-select: #C9A227;
+    --sq-check: #A24A3D;
+    --accent: #C9A227;
+    --accent-2: #E4C766;
+    --text: #EEEAE0;
+    --muted: #96A092;
+    --muted-2: #6E766B;
+    --danger: #BD5B4C;
+    --radius: 14px;
+    --radius-sm: 8px;
+    --font-display: 'Fraunces', serif;
+    --font-body: 'Inter', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+  *{ box-sizing: border-box; }
+  html,body{ height:100%; }
+  body{
+    margin:0;
+    background:
+      radial-gradient(1200px 700px at 50% -10%, #26302640 0%, transparent 60%),
+      var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+    display:flex;
+    flex-direction:column;
+    min-height:100%;
+  }
+  #app{
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    width:100%;
+    padding: 20px 16px 40px;
+  }
+  .hidden{ display:none !important; }
+  .screen{
+    width:100%;
+    max-width: 480px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    animation: fadeUp .35s ease;
+  }
+  @keyframes fadeUp{ from{ opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);} }
+
+  .brand{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin: 8px 0 28px;
+  }
+  .brand .mark{
+    width:34px; height:34px;
+    display:flex; align-items:center; justify-content:center;
+    background: linear-gradient(160deg, var(--panel-2), var(--panel));
+    border:1px solid var(--line);
+    border-radius: 10px;
+    color: var(--accent);
+  }
+  .brand h1{
+    font-family: var(--font-display);
+    font-weight:600;
+    font-size: 22px;
+    letter-spacing: .3px;
+    margin:0;
+  }
+
+  .card{
+    width:100%;
+    background: var(--panel);
+    border:1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 28px 24px;
+  }
+  .card p.lede{
+    color: var(--muted);
+    font-size: 14px;
+    line-height:1.5;
+    margin: 0 0 22px;
+  }
+  h2.title{
+    font-family: var(--font-display);
+    font-weight:600;
+    font-size: 20px;
+    margin: 0 0 6px;
+  }
+
+  button{ font-family: var(--font-body); cursor:pointer; }
+  .btn{
+    display:flex; align-items:center; justify-content:center; gap:10px;
+    width:100%;
+    padding: 13px 18px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--panel-2);
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 600;
+    transition: border-color .15s, transform .1s, background .15s;
+  }
+  .btn:hover{ border-color: var(--accent); }
+  .btn:active{ transform: scale(.98); }
+  .btn.primary{
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #1B211C;
+  }
+  .btn.primary:hover{ background: var(--accent-2); border-color: var(--accent-2); }
+  .btn.ghost{ background: transparent; }
+  .btn.danger{ color: var(--danger); border-color: var(--danger); background: transparent; }
+  .btn.danger:hover{ background: rgba(189,91,76,.12); }
+  .btn:disabled{ opacity:.45; cursor:not-allowed; transform:none; }
+  .btn svg{ width:18px; height:18px; flex-shrink:0; }
+
+  .field{ margin-bottom: 16px; }
+  .field label{
+    display:block; font-size: 12px; text-transform:uppercase; letter-spacing:.06em;
+    color: var(--muted); margin-bottom:7px; font-weight:600;
+  }
+  .field input{
+    width:100%;
+    padding: 12px 14px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-size: 15px;
+    font-family: var(--font-body);
+  }
+  .field input:focus{ outline:none; border-color: var(--accent); }
+  .field.mono input{ font-family: var(--font-mono); letter-spacing: 3px; text-align:center; font-size:20px; }
+  .field .error{ color: var(--danger); font-size: 12.5px; margin-top:6px; display:none; }
+  .field.has-error .error{ display:block; }
+  .field.has-error input{ border-color: var(--danger); }
+
+  /* Top bar */
+  .topbar{
+    width:100%; max-width:480px;
+    display:flex; align-items:center; justify-content:space-between;
+    margin-bottom: 18px;
+  }
+  .topbar .who{ display:flex; align-items:center; gap:10px; }
+  .avatar{
+    width:34px; height:34px; border-radius:50%;
+    background: var(--panel-2); border:1px solid var(--line);
+    display:flex; align-items:center; justify-content:center;
+    font-family: var(--font-display); font-weight:600; color: var(--accent);
+    overflow:hidden;
+  }
+  .avatar img{ width:100%; height:100%; object-fit:cover; }
+  .who .name{ font-size:14px; font-weight:600; }
+  .who .sub{ font-size:11.5px; color:var(--muted); }
+  .icon-btn{
+    width:38px; height:38px;
+    display:flex; align-items:center; justify-content:center;
+    background: var(--panel); border:1px solid var(--line);
+    border-radius: 10px; color: var(--text);
+  }
+  .icon-btn:hover{ border-color: var(--accent); color: var(--accent); }
+  .icon-btn svg{ width:18px; height:18px; }
+
+  /* Menu grid */
+  .mode-grid{ display:flex; flex-direction:column; gap:12px; width:100%; }
+  .mode-card{
+    width:100%; display:flex; align-items:center; gap:16px;
+    padding: 18px; background: var(--panel); border:1px solid var(--line);
+    border-radius: var(--radius); text-align:left;
+  }
+  .mode-card:hover{ border-color: var(--accent); }
+  .mode-card .ic{
+    width:46px; height:46px; flex-shrink:0; border-radius: 11px;
+    background: var(--panel-2); display:flex; align-items:center; justify-content:center;
+    color: var(--accent);
+  }
+  .mode-card .ic svg{ width:24px; height:24px; }
+  .mode-card .tx h3{ margin:0 0 3px; font-family: var(--font-display); font-size:16.5px; font-weight:600; }
+  .mode-card .tx p{ margin:0; font-size:12.5px; color: var(--muted); }
+
+  .segmented{ display:flex; background: var(--bg); border:1px solid var(--line); border-radius: 10px; padding:3px; margin-bottom:20px; width:100%; }
+  .segmented button{ flex:1; padding:9px; border:none; background:transparent; color:var(--muted); border-radius:8px; font-size:13.5px; font-weight:600; }
+  .segmented button.active{ background: var(--panel-2); color: var(--text); }
+
+  .code-display{
+    font-family: var(--font-mono); font-size: 38px; font-weight:700;
+    letter-spacing: 8px; text-align:center; color: var(--accent);
+    padding: 20px 0 8px;
+  }
+  .link-row{
+    display:flex; gap:8px; align-items:center;
+    background: var(--bg); border:1px solid var(--line); border-radius: var(--radius-sm);
+    padding: 10px 12px; margin-bottom:14px;
+  }
+  .link-row input{
+    flex:1; border:none; background:transparent; color: var(--muted); font-family: var(--font-mono);
+    font-size:12.5px; outline:none;
+  }
+  .link-row button{ background:none; border:none; color:var(--accent); display:flex; }
+  .link-row button svg{ width:17px; height:17px; }
+
+  .spinner{
+    width:20px; height:20px; border-radius:50%;
+    border: 2.5px solid var(--line); border-top-color: var(--accent);
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin{ to{ transform: rotate(360deg); } }
+  .waiting-row{ display:flex; align-items:center; gap:10px; justify-content:center; color:var(--muted); font-size:13.5px; margin-top:6px; }
+
+  /* Game screen */
+  .game-topbar{ width:100%; display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
+  .player-tag{ display:flex; align-items:center; gap:9px; }
+  .player-tag .dot{ width:9px; height:9px; border-radius:50%; }
+  .player-tag .dot.w{ background:#ECE2CC; border:1px solid var(--line); }
+  .player-tag .dot.b{ background:#3a3327; border:1px solid var(--line); }
+  .player-tag .lbl{ font-size:13px; font-weight:600; }
+  .player-tag .lbl small{ display:block; color:var(--muted); font-weight:500; font-size:11px; }
+
+  .status-line{
+    width:100%; text-align:center; padding: 9px 14px; margin-bottom: 12px;
+    background: var(--panel); border:1px solid var(--line); border-radius: 10px;
+    font-size: 13.5px; color: var(--text); font-weight:600;
+    display:flex; align-items:center; justify-content:center; gap:8px;
+  }
+  .status-line.check{ border-color: var(--danger); color: var(--danger); }
+  .status-line svg{ width:15px; height:15px; }
+
+  .board-wrap{ position:relative; width:100%; max-width: 440px; aspect-ratio:1/1; }
+  .board{
+    display:grid; grid-template-columns: repeat(8,1fr); grid-template-rows: repeat(8,1fr);
+    width:100%; height:100%;
+    border-radius: 10px; overflow:hidden;
+    border: 6px solid var(--panel-2);
+    box-shadow: 0 18px 40px -18px rgba(0,0,0,.6);
+  }
+  .sq{ position:relative; display:flex; align-items:center; justify-content:center; }
+  .sq.light{ background: var(--board-light); }
+  .sq.dark{ background: var(--board-dark); }
+  .sq.last-light{ background: var(--sq-last-light); }
+  .sq.last-dark{ background: var(--sq-last-dark); }
+  .sq.checked{ background: var(--sq-check) !important; }
+  .sq .coord{
+    position:absolute; font-size: 9px; font-family: var(--font-mono); font-weight:700;
+    opacity:.45; top:3px; left:4px;
+  }
+  .sq.light .coord{ color: var(--board-dark); }
+  .sq.dark .coord{ color: var(--board-light); }
+  .sq .piece{
+    font-size: min(8.4vw, 36px);
+    line-height:1; user-select:none; cursor:pointer;
+    filter: drop-shadow(0 2px 1px rgba(0,0,0,.25));
+    transition: transform .08s;
+  }
+  .sq .piece.white{ color:#F7F2E3; -webkit-text-stroke: 1px #453a26; }
+  .sq .piece.black{ color:#241E14; -webkit-text-stroke: 1px #0b0906; }
+  .sq.selected{ box-shadow: inset 0 0 0 3px var(--sq-select); }
+  .sq .dot-target{
+    position:absolute; width:26%; height:26%; border-radius:50%;
+    background: rgba(0,0,0,.28); pointer-events:none;
+  }
+  .sq .ring-target{
+    position:absolute; inset: 5%; border-radius: 6px;
+    box-shadow: inset 0 0 0 4px rgba(0,0,0,.25); pointer-events:none;
+  }
+  .sq:not(.interactive) .piece{ cursor: default; }
+
+  .last-move-line{
+    width:100%; text-align:center; margin-top:12px; font-size:12.5px; color: var(--muted);
+    font-family: var(--font-mono);
+  }
+  .game-actions{ display:flex; gap:10px; width:100%; margin-top:16px; }
+
+  /* modal */
+  .modal-overlay{
+    position:fixed; inset:0; background: rgba(10,12,10,.72);
+    display:flex; align-items:center; justify-content:center; z-index: 50;
+    padding: 20px;
+  }
+  .modal-box{
+    width:100%; max-width: 380px; background: var(--panel); border:1px solid var(--line);
+    border-radius: var(--radius); padding: 26px 22px; text-align:center;
+  }
+  .modal-box .crown{ color: var(--accent); margin-bottom:10px; }
+  .modal-box .crown svg{ width:34px; height:34px; }
+  .modal-box h3{ font-family: var(--font-display); font-size:21px; margin: 0 0 6px; }
+  .modal-box p{ color: var(--muted); font-size:13.5px; margin: 0 0 22px; }
+  .promo-row{ display:flex; gap:10px; justify-content:center; margin-bottom:6px; }
+  .promo-row button{
+    width:56px; height:56px; border-radius: 10px; background: var(--panel-2);
+    border:1px solid var(--line); font-size:30px;
+  }
+  .promo-row button:hover{ border-color: var(--accent); }
+
+  .footer-note{ margin-top:26px; color: var(--muted-2); font-size:11.5px; text-align:center; max-width:380px; line-height:1.5; }
+
+  @media (max-width:380px){
+    .card{ padding:22px 18px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="app">
+
+  <div class="topbar hidden" id="topbar">
+    <div class="who">
+      <div class="avatar" id="avatar-el">?</div>
+      <div>
+        <div class="name" id="user-name-el">—</div>
+        <div class="sub" id="user-sub-el">—</div>
+      </div>
+    </div>
+    <button class="icon-btn" id="btn-signout" title="Sign out"></button>
+  </div>
+
+  <!-- AUTH -->
+  <section class="screen" id="screen-auth">
+    <div class="brand">
+      <div class="mark"></div>
+      <h1>Fenwick</h1>
+    </div>
+    <div class="card" style="text-align:center;">
+      <h2 class="title">Welcome</h2>
+      <p class="lede">Sign in to play offline, against the computer, or invite a friend online.</p>
+      <button class="btn primary" id="btn-google">
+        <svg viewBox="0 0 24 24" width="18" height="18"><path fill="#1B211C" d="M21.6 12.23c0-.68-.06-1.36-.18-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3.02v2.5h3.2c1.9-1.75 2.99-4.32 2.99-7.32z"/><path fill="#1B211C" d="M12 22c2.7 0 4.97-.9 6.62-2.44l-3.2-2.5c-.9.6-2.04.96-3.42.96-2.63 0-4.86-1.78-5.66-4.16H3.02v2.6A10 10 0 0 0 12 22z"/><path fill="#1B211C" d="M6.34 13.86A6 6 0 0 1 6.02 12c0-.65.11-1.28.32-1.86v-2.6H3.02A10 10 0 0 0 2 12c0 1.6.38 3.12 1.02 4.46l3.32-2.6z"/><path fill="#1B211C" d="M12 5.98c1.47 0 2.79.5 3.83 1.5l2.87-2.87A9.96 9.96 0 0 0 12 2a10 10 0 0 0-8.98 5.54l3.32 2.6c.8-2.38 3.03-4.16 5.66-4.16z"/></svg>
+        Continue with Google
+      </button>
+    </div>
+    <p class="footer-note">By continuing you agree to share your name and email for match-making between players.</p>
+  </section>
+
+  <!-- PROFILE -->
+  <section class="screen hidden" id="screen-profile">
+    <div class="brand"><div class="mark"></div><h1>Fenwick</h1></div>
+    <div class="card">
+      <h2 class="title">One last thing</h2>
+      <p class="lede">Tell us your name and mobile number. This is shown to opponents you play against online.</p>
+      <div class="field" id="field-name">
+        <label>Full name</label>
+        <input type="text" id="input-name" placeholder="e.g. Arjun Verma" autocomplete="name" />
+        <div class="error">Enter your name.</div>
+      </div>
+      <div class="field" id="field-mobile">
+        <label>Mobile number</label>
+        <input type="tel" id="input-mobile" placeholder="e.g. 98765 43210" autocomplete="tel" />
+        <div class="error">Enter a valid mobile number.</div>
+      </div>
+      <button class="btn primary" id="btn-save-profile">Continue</button>
+    </div>
+  </section>
+
+  <!-- MENU -->
+  <section class="screen hidden" id="screen-menu">
+    <div class="mode-grid">
+      <button class="mode-card" id="btn-mode-offline">
+        <div class="ic" id="ic-users"></div>
+        <div class="tx"><h3>Offline</h3><p>Pass and play, two players on one device.</p></div>
+      </button>
+      <button class="mode-card" id="btn-mode-computer">
+        <div class="ic" id="ic-cpu"></div>
+        <div class="tx"><h3>Play the computer</h3><p>Choose a side and play against the engine.</p></div>
+      </button>
+      <button class="mode-card" id="btn-mode-online">
+        <div class="ic" id="ic-link"></div>
+        <div class="tx"><h3>Invite a player</h3><p>Share a 6-digit code or a link to play online.</p></div>
+      </button>
+    </div>
+  </section>
+
+  <!-- COMPUTER SETUP -->
+  <section class="screen hidden" id="screen-computer-setup">
+    <button class="icon-btn" id="btn-back-1" style="align-self:flex-start; margin-bottom:16px;"></button>
+    <div class="card">
+      <h2 class="title">Choose your side</h2>
+      <p class="lede">Play as white, black, or let chance decide.</p>
+      <div class="mode-grid">
+        <button class="btn" id="btn-side-white">Play as White</button>
+        <button class="btn" id="btn-side-black">Play as Black</button>
+        <button class="btn primary" id="btn-side-random">Random</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ONLINE SETUP -->
+  <section class="screen hidden" id="screen-online-setup">
+    <button class="icon-btn" id="btn-back-2" style="align-self:flex-start; margin-bottom:16px;"></button>
+    <div class="card">
+      <div class="segmented">
+        <button id="tab-create" class="active">Create game</button>
+        <button id="tab-join">Join game</button>
+      </div>
+
+      <div id="pane-create">
+        <p class="lede">Generate a code and share it, or send the link — your opponent joins instantly.</p>
+        <button class="btn primary" id="btn-create-game">Create invite</button>
+      </div>
+
+      <div id="pane-join" class="hidden">
+        <div class="field mono" id="field-joincode">
+          <label>6-digit invite code</label>
+          <input type="tel" id="input-joincode" maxlength="6" placeholder="000000" />
+          <div class="error">Check the code and try again.</div>
+        </div>
+        <button class="btn primary" id="btn-join-game">Join game</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- WAITING -->
+  <section class="screen hidden" id="screen-waiting">
+    <div class="card" style="text-align:center;">
+      <h2 class="title">Invite created</h2>
+      <p class="lede">Share this code or link with your opponent.</p>
+      <div class="code-display" id="waiting-code">000000</div>
+      <div class="link-row">
+        <input type="text" id="waiting-link" readonly />
+        <button id="btn-copy-link" title="Copy link"></button>
+      </div>
+      <button class="btn ghost" id="btn-copy-code" style="margin-bottom:14px;">Copy code</button>
+      <div class="waiting-row"><div class="spinner"></div><span>Waiting for opponent to join…</span></div>
+      <button class="btn danger" id="btn-cancel-waiting" style="margin-top:20px;">Cancel invite</button>
+    </div>
+  </section>
+
+  <!-- GAME -->
+  <section class="screen hidden" id="screen-game">
+    <div class="game-topbar">
+      <div class="player-tag" id="tag-top"></div>
+      <button class="icon-btn" id="btn-menu-during-game"></button>
+    </div>
+
+    <div class="status-line" id="status-line">White to move</div>
+
+    <div class="board-wrap">
+      <div class="board" id="board"></div>
+    </div>
+
+    <div class="last-move-line" id="last-move-line">No moves played yet</div>
+
+    <div class="game-topbar" style="margin-top:10px;">
+      <div class="player-tag" id="tag-bottom"></div>
+    </div>
+
+    <div class="game-actions">
+      <button class="btn danger" id="btn-resign">Resign</button>
+    </div>
+  </section>
+
+</div>
+
+<!-- PROMOTION MODAL -->
+<div class="modal-overlay hidden" id="modal-promotion">
+  <div class="modal-box">
+    <h3>Choose promotion</h3>
+    <p>Your pawn reached the last rank.</p>
+    <div class="promo-row" id="promo-row"></div>
+  </div>
+</div>
+
+<!-- GAME OVER MODAL -->
+<div class="modal-overlay hidden" id="modal-gameover">
+  <div class="modal-box">
+    <div class="crown" id="gameover-icon"></div>
+    <h3 id="gameover-title">Checkmate</h3>
+    <p id="gameover-sub">White wins</p>
+    <button class="btn primary" id="btn-back-to-menu">Back to menu</button>
+  </div>
+</div>
+
+<!-- Firebase (compat SDK) -->
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js"></script>
+<!-- chess.js: move generation / legality / check / mate detection -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+
+<script>
+/* =========================================================================
+   FIREBASE CONFIG — replace with your own project's config from the
+   Firebase console (Project settings → General → Your apps → SDK setup).
+   You also need to, in the Firebase console:
+     1. Authentication → Sign-in method → enable "Google".
+     2. Firestore Database → create a database.
+     3. Firestore → Rules → use the ruleset shared alongside this file.
+
+
+
+   ========================================================================= */
+
+
+
+
+const firebaseConfig = {
+    apiKey: "AIzaSyBuADRQvEXL4CUrZvKCp5KkAmSZ4mqwgAY",
+    authDomain: "mychess-cfd3f.firebaseapp.com",
+    projectId: "mychess-cfd3f",
+    storageBucket: "mychess-cfd3f.firebasestorage.app",
+    messagingSenderId: "229568452971",
+    appId: "1:229568452971:web:2b1a5bef7549d4d084542e"
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+/* ---------------------------- Icons (hand-drawn, no emoji) --------------- */
+const ICONS = {
+  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5 12 4l8 7.5"/><path d="M6 10v9h12v-9"/><path d="M10 19v-5h4v5"/></svg>',
+  users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><circle cx="17" cy="8" r="2.4"/><path d="M15.5 14.6c2.6.4 4.5 2.3 4.5 5.4"/></svg>',
+  cpu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="1.5"/><rect x="9.5" y="9.5" width="5" height="5" rx="0.5"/><path d="M9 3v2.4M15 3v2.4M9 18.6V21M15 18.6V21M3 9h2.4M3 15h2.4M18.6 9H21M18.6 15H21"/></svg>',
+  link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 14.5 14.5 9.5"/><path d="M11 7.2 12.8 5.4a3.6 3.6 0 0 1 5.1 5.1L16 12.3"/><path d="M13 16.8l-1.8 1.8a3.6 3.6 0 0 1-5.1-5.1L8 11.7"/></svg>',
+  copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="1.5"/><path d="M6 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"/></svg>',
+  logout: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 8l-4 4 4 4"/><path d="M14 12H4"/></svg>',
+  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 8 12l7 7"/></svg>',
+  flag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v18"/><path d="M6 4.5c2-1.4 4-1.4 6 0s4 1.4 6 0v8c-2 1.4-4 1.4-6 0s-4-1.4-6 0z"/></svg>',
+  crownwin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8l4 3 5-6 5 6 4-3-1.6 10H4.6z"/><path d="M6 21h12"/></svg>',
+  draw: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M5 8h14M5 16h14"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 9.5 17 19 7"/></svg>',
+  alert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4.5"/><circle cx="12" cy="16.4" r=".3" fill="currentColor" stroke="none"/><path d="M10.6 3.9 2.4 18.5A1.6 1.6 0 0 0 3.8 21h16.4a1.6 1.6 0 0 0 1.4-2.5L13.4 3.9a1.6 1.6 0 0 0-2.8 0z"/></svg>'
+};
+function setIcon(elId, name){ const el = document.getElementById(elId); if(el) el.innerHTML = ICONS[name]; }
+[['btn-signout','logout'],['ic-users','users'],['ic-cpu','cpu'],['ic-link','link'],
+ ['btn-back-1','back'],['btn-back-2','back'],['btn-copy-link','copy'],
+ ['btn-menu-during-game','home']].forEach(p=>setIcon(p[0],p[1]));
+
+/* ------------------------------ Piece glyphs ------------------------------ */
+const GLYPH = { wp:'♙',wn:'♘',wb:'♗',wr:'♖',wq:'♕',wk:'♔', bp:'♟',bn:'♞',bb:'♝',br:'♜',bq:'♛',bk:'♚' };
+
+/* --------------------------------- State ---------------------------------- */
+let currentUser = null;
+let profile = null;
+let mode = null;            // 'offline' | 'computer' | 'online'
+let game = new Chess();
+let myColor = 'w';          // relevant for computer & online
+let selectedSquare = null;
+let legalTargets = [];      // verbose move list for selectedSquare
+let lastMove = null;        // {from,to,color}
+let onlineGameId = null;
+let onlineUnsub = null;
+let onlineData = null;
+let computerThinking = false;
+let pendingInviteCode = new URLSearchParams(location.search).get('invite');
+
+/* ------------------------------- Utilities --------------------------------- */
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.add('hidden'));
+  document.getElementById('screen-'+id).classList.remove('hidden');
+  document.getElementById('topbar').classList.toggle('hidden', id==='auth');
+}
+function fileRank(sq){ return { f: sq.charCodeAt(0)-97, r: parseInt(sq[1],10)-1 }; }
+function digitsOnly(v){ return v.replace(/\D/g,''); }
+
+/* -------------------------------- Auth flow --------------------------------- */
+document.getElementById('btn-google').addEventListener('click', ()=>{
+  const provider = new firebase.auth.GoogleAuthProvider();
+  auth.signInWithPopup(provider).catch(err=>{
+    alert('Sign-in failed: ' + err.message);
+  });
+});
+document.getElementById('btn-signout').addEventListener('click', ()=>{
+  cleanupOnline();
+  auth.signOut();
+});
+
+auth.onAuthStateChanged(async (user)=>{
+  if(user){
+    currentUser = user;
+    document.getElementById('user-name-el').textContent = user.displayName || user.email;
+    document.getElementById('user-sub-el').textContent = user.email || '';
+    const av = document.getElementById('avatar-el');
+    if(user.photoURL){ av.innerHTML = '<img src="'+user.photoURL+'" alt="">'; }
+    else{ av.textContent = (user.displayName||'?').charAt(0).toUpperCase(); }
+    await loadProfile();
+  } else {
+    currentUser = null; profile = null;
+    showScreen('auth');
+  }
+});
+
+async function loadProfile(){
+  try{
+    const doc = await db.collection('users').doc(currentUser.uid).get();
+    const data = doc.exists ? doc.data() : null;
+    if(data && data.name && data.mobile){
+      profile = data;
+      showScreen('menu');
+      maybeHandlePendingInvite();
+    } else {
+      document.getElementById('input-name').value = currentUser.displayName || '';
+      showScreen('profile');
+    }
+  } catch(e){
+    console.error(e);
+    document.getElementById('input-name').value = currentUser.displayName || '';
+    showScreen('profile');
+  }
+}
+
+document.getElementById('btn-save-profile').addEventListener('click', async ()=>{
+  const nameEl = document.getElementById('input-name');
+  const mobileEl = document.getElementById('input-mobile');
+  const name = nameEl.value.trim();
+  const mobile = digitsOnly(mobileEl.value.trim());
+  let ok = true;
+  document.getElementById('field-name').classList.toggle('has-error', name.length<2);
+  if(name.length<2) ok = false;
+  document.getElementById('field-mobile').classList.toggle('has-error', mobile.length<7 || mobile.length>13);
+  if(mobile.length<7 || mobile.length>13) ok = false;
+  if(!ok) return;
+
+  const data = { name, mobile, email: currentUser.email || null, photoURL: currentUser.photoURL || null,
+    updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
+  await db.collection('users').doc(currentUser.uid).set(data, { merge: true });
+  profile = data;
+  showScreen('menu');
+  maybeHandlePendingInvite();
+});
+
+function maybeHandlePendingInvite(){
+  if(pendingInviteCode){
+    const code = pendingInviteCode;
+    pendingInviteCode = null;
+    openOnlineSetup();
+    switchOnlineTab('join');
+    document.getElementById('input-joincode').value = code;
+  }
+}
+
+/* --------------------------------- Menu nav --------------------------------- */
+document.getElementById('btn-mode-offline').addEventListener('click', ()=>{
+  mode = 'offline'; myColor = 'w';
+  startLocalGame();
+});
+document.getElementById('btn-mode-computer').addEventListener('click', ()=> showScreen('computer-setup'));
+document.getElementById('btn-back-1').addEventListener('click', ()=> showScreen('menu'));
+document.getElementById('btn-mode-online').addEventListener('click', openOnlineSetup);
+document.getElementById('btn-back-2').addEventListener('click', ()=>{ cleanupOnline(); showScreen('menu'); });
+document.getElementById('btn-menu-during-game').addEventListener('click', ()=>{
+  if(!confirm('Leave this game and return to the menu?')) return;
+  cleanupOnline();
+  showScreen('menu');
+});
+
+function openOnlineSetup(){ showScreen('online-setup'); }
+
+document.getElementById('btn-side-white').addEventListener('click', ()=> startComputerGame('w'));
+document.getElementById('btn-side-black').addEventListener('click', ()=> startComputerGame('b'));
+document.getElementById('btn-side-random').addEventListener('click', ()=> startComputerGame(Math.random()<0.5?'w':'b'));
+
+/* ------------------------------ Online: tabs -------------------------------- */
+function switchOnlineTab(which){
+  document.getElementById('tab-create').classList.toggle('active', which==='create');
+  document.getElementById('tab-join').classList.toggle('active', which==='join');
+  document.getElementById('pane-create').classList.toggle('hidden', which!=='create');
+  document.getElementById('pane-join').classList.toggle('hidden', which!=='join');
+}
+document.getElementById('tab-create').addEventListener('click', ()=>switchOnlineTab('create'));
+document.getElementById('tab-join').addEventListener('click', ()=>switchOnlineTab('join'));
+document.getElementById('input-joincode').addEventListener('input', (e)=>{
+  e.target.value = digitsOnly(e.target.value).slice(0,6);
+});
+
+/* ------------------------------ Online: create ------------------------------ */
+document.getElementById('btn-create-game').addEventListener('click', async ()=>{
+  const btn = document.getElementById('btn-create-game');
+  btn.disabled = true; btn.textContent = 'Creating…';
+  try{
+    let code, ref, exists = true, tries = 0;
+    do{
+      code = String(Math.floor(100000 + Math.random()*900000));
+      ref = db.collection('games').doc(code);
+      const snap = await ref.get();
+      exists = snap.exists;
+      tries++;
+    } while(exists && tries < 8);
+
+    await ref.set({
+      code,
+      whiteUid: currentUser.uid,
+      whiteName: profile.name,
+      blackUid: null,
+      blackName: null,
+      fen: new Chess().fen(),
+      turn: 'w',
+      lastMove: null,
+      status: 'waiting',
+      winner: null,
+      reason: null,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    onlineGameId = code;
+    myColor = 'w';
+    mode = 'online';
+    document.getElementById('waiting-code').textContent = code;
+    const link = location.origin + location.pathname + '?invite=' + code;
+    document.getElementById('waiting-link').value = link;
+    showScreen('waiting');
+    subscribeOnlineGame(code);
+  } catch(e){
+    alert('Could not create invite: ' + e.message);
+  } finally {
+    btn.disabled = false; btn.textContent = 'Create invite';
+  }
+});
+
+document.getElementById('btn-copy-link').addEventListener('click', ()=>{
+  const input = document.getElementById('waiting-link');
+  copyText(input.value);
+});
+document.getElementById('btn-copy-code').addEventListener('click', ()=>{
+  copyText(document.getElementById('waiting-code').textContent);
+});
+function copyText(text){
+  if(navigator.clipboard){ navigator.clipboard.writeText(text).catch(()=>fallbackCopy(text)); }
+  else fallbackCopy(text);
+}
+function fallbackCopy(text){
+  const ta = document.createElement('textarea');
+  ta.value = text; document.body.appendChild(ta); ta.select();
+  try{ document.execCommand('copy'); } catch(e){}
+  document.body.removeChild(ta);
+}
+document.getElementById('btn-cancel-waiting').addEventListener('click', async ()=>{
+  if(onlineGameId){
+    try{ await db.collection('games').doc(onlineGameId).delete(); } catch(e){}
+  }
+  cleanupOnline();
+  showScreen('online-setup');
+});
+
+/* ------------------------------- Online: join -------------------------------- */
+document.getElementById('btn-join-game').addEventListener('click', async ()=>{
+  const codeEl = document.getElementById('input-joincode');
+  const code = digitsOnly(codeEl.value);
+  const fieldEl = document.getElementById('field-joincode');
+  if(code.length !== 6){ fieldEl.classList.add('has-error'); return; }
+  const btn = document.getElementById('btn-join-game');
+  btn.disabled = true; btn.textContent = 'Joining…';
+  try{
+    const ref = db.collection('games').doc(code);
+    const snap = await ref.get();
+    if(!snap.exists){ fieldEl.classList.add('has-error'); return; }
+    const data = snap.data();
+    if(data.whiteUid === currentUser.uid){ alert("That's your own invite — share it with someone else."); return; }
+    if(data.status !== 'waiting' || data.blackUid){ fieldEl.classList.add('has-error'); return; }
+
+    await ref.update({
+      blackUid: currentUser.uid,
+      blackName: profile.name,
+      status: 'active',
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    onlineGameId = code;
+    myColor = 'b';
+    mode = 'online';
+    fieldEl.classList.remove('has-error');
+    subscribeOnlineGame(code);
+    startLocalGameShell();
+    showScreen('game');
+  } catch(e){
+    alert('Could not join game: ' + e.message);
+  } finally {
+    btn.disabled = false; btn.textContent = 'Join game';
+  }
+});
+
+/* --------------------------- Online: live sync --------------------------- */
+function subscribeOnlineGame(code){
+  if(onlineUnsub) onlineUnsub();
+  onlineUnsub = db.collection('games').doc(code).onSnapshot((doc)=>{
+    if(!doc.exists) return;
+    const data = doc.data();
+    onlineData = data;
+
+    if(data.status === 'active' && document.getElementById('screen-waiting').classList.contains('hidden') === false){
+      startLocalGameShell();
+      showScreen('game');
+    }
+
+    if(data.fen && data.fen !== game.fen()){
+      game.load(data.fen);
+    }
+    lastMove = data.lastMove || lastMove;
+    renderBoard();
+    updateOnlinePlayerTags(data);
+    updateStatusLine();
+
+    if(data.status === 'finished'){
+      showGameOver(data.winner, data.reason);
+    }
+  }, (err)=>{
+    console.error(err);
+  });
+}
+function cleanupOnline(){
+  if(onlineUnsub){ onlineUnsub(); onlineUnsub = null; }
+  onlineGameId = null; onlineData = null; mode = null;
+}
+function updateOnlinePlayerTags(data){
+  const topName = myColor==='w' ? (data.blackName||'Waiting…') : data.whiteName;
+  const bottomName = myColor==='w' ? data.whiteName : (data.blackName||'Waiting…');
+  const topColor = myColor==='w' ? 'b' : 'w';
+  const bottomColor = myColor==='w' ? 'w' : 'b';
+  document.getElementById('tag-top').innerHTML =
+    '<span class="dot '+topColor+'"></span><span class="lbl">'+esc(topName)+'<small>'+(topColor==='w'?'White':'Black')+'</small></span>';
+  document.getElementById('tag-bottom').innerHTML =
+    '<span class="dot '+bottomColor+'"></span><span class="lbl">'+esc(profile.name)+' (you)<small>'+(bottomColor==='w'?'White':'Black')+'</small></span>';
+}
+function esc(s){ return (s||'').toString().replace(/[<>&]/g, c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c])); }
+
+/* ------------------------------ Start games ------------------------------- */
+function startLocalGame(){
+  game = new Chess();
+  lastMove = null; selectedSquare = null; legalTargets = [];
+  document.getElementById('tag-top').innerHTML =
+    '<span class="dot b"></span><span class="lbl">Black</span>';
+  document.getElementById('tag-bottom').innerHTML =
+    '<span class="dot w"></span><span class="lbl">White</span>';
+  renderBoard();
+  updateStatusLine();
+  showScreen('game');
+}
+function startComputerGame(color){
+  mode = 'computer'; myColor = color;
+  game = new Chess();
+  lastMove = null; selectedSquare = null; legalTargets = [];
+  const youAre = color==='w' ? 'White' : 'Black';
+  const cpuIs = color==='w' ? 'Black' : 'White';
+  document.getElementById('tag-top').innerHTML =
+    '<span class="dot '+(color==='w'?'b':'w')+'"></span><span class="lbl">Computer<small>'+cpuIs+'</small></span>';
+  document.getElementById('tag-bottom').innerHTML =
+    '<span class="dot '+color+'"></span><span class="lbl">'+esc(profile.name)+' (you)<small>'+youAre+'</small></span>';
+  renderBoard();
+  updateStatusLine();
+  showScreen('game');
+  if(myColor === 'b'){ setTimeout(triggerComputerMove, 400); }
+}
+function startLocalGameShell(){
+  selectedSquare = null; legalTargets = [];
+  renderBoard();
+}
+
+/* --------------------------------- Rendering -------------------------------- */
+function boardOrientationFlipped(){
+  if(mode==='computer' || mode==='online') return myColor === 'b';
+  return false;
+}
+function renderBoard(){
+  const el = document.getElementById('board');
+  el.innerHTML = '';
+  const flipped = boardOrientationFlipped();
+  const board = game.board(); // board[0] = rank 8 ... board[7] = rank 1
+  const kingInCheckSquare = getCheckedKingSquare();
+
+  for(let displayRow=0; displayRow<8; displayRow++){
+    for(let displayCol=0; displayCol<8; displayCol++){
+      const rowIdx = flipped ? 7-displayRow : displayRow;
+      const colIdx = flipped ? 7-displayCol : displayCol;
+      const file = 'abcdefgh'[colIdx];
+      const rank = 8 - rowIdx;
+      const square = file + rank;
+      const isLight = (rowIdx + colIdx) % 2 === 0;
+
+      const sqEl = document.createElement('div');
+      sqEl.className = 'sq ' + (isLight?'light':'dark');
+      sqEl.dataset.square = square;
+
+      const isLastMoveSq = lastMove && (lastMove.from===square || lastMove.to===square);
+      if(isLastMoveSq){ sqEl.classList.add(isLight?'last-light':'last-dark'); }
+      if(square === kingInCheckSquare){ sqEl.classList.add('checked'); }
+      if(square === selectedSquare){ sqEl.classList.add('selected'); }
+
+      if(displayCol===0 || displayRow===7){
+        const coord = document.createElement('div');
+        coord.className = 'coord';
+        coord.textContent = displayCol===0 ? rank : (displayRow===7 ? file : '');
+        sqEl.appendChild(coord);
+      }
+
+      const p = board[rowIdx][colIdx];
+      if(p){
+        const pieceEl = document.createElement('div');
+        pieceEl.className = 'piece ' + (p.color==='w'?'white':'black');
+        pieceEl.textContent = GLYPH[p.color+p.type];
+        sqEl.appendChild(pieceEl);
+      }
+
+      const target = legalTargets.find(t=>t.to===square);
+      if(target){
+        const marker = document.createElement('div');
+        marker.className = p ? 'ring-target' : 'dot-target';
+        sqEl.appendChild(marker);
+      }
+
+      if(canInteract()) sqEl.classList.add('interactive');
+      sqEl.addEventListener('click', ()=>onSquareClick(square));
+      el.appendChild(sqEl);
+    }
+  }
+}
+function getCheckedKingSquare(){
+  if(!game.in_check()) return null;
+  const board = game.board();
+  const turn = game.turn();
+  for(let r=0;r<8;r++) for(let c=0;c<8;c++){
+    const p = board[r][c];
+    if(p && p.type==='k' && p.color===turn){
+      return 'abcdefgh'[c] + (8-r);
+    }
+  }
+  return null;
+}
+
+/* ------------------------------- Interaction -------------------------------- */
+function canInteract(){
+  if(game.game_over()) return false;
+  if(mode==='offline') return true;
+  if(mode==='computer') return !computerThinking && game.turn()===myColor;
+  if(mode==='online') return onlineData && onlineData.status==='active' && game.turn()===myColor;
+  return false;
+}
+function onSquareClick(square){
+  if(!canInteract()) return;
+  const piece = game.get(square);
+
+  if(selectedSquare){
+    if(square === selectedSquare){ selectedSquare=null; legalTargets=[]; renderBoard(); return; }
+    const targets = legalTargets.filter(t=>t.to===square);
+    if(targets.length){
+      if(targets[0].promotion){ askPromotion(selectedSquare, square); }
+      else { finalizeMove(selectedSquare, square, null); }
+      return;
+    }
+    if(piece && piece.color===game.turn() && ownsPiece(piece.color)){
+      selectSquare(square); return;
+    }
+    selectedSquare = null; legalTargets = []; renderBoard();
+    return;
+  }
+  if(piece && piece.color===game.turn() && ownsPiece(piece.color)){
+    selectSquare(square);
+  }
+}
+function ownsPiece(color){
+  if(mode==='offline') return true;
+  return color === myColor;
+}
+function selectSquare(square){
+  selectedSquare = square;
+  legalTargets = game.moves({ square, verbose:true });
+  renderBoard();
+}
+function askPromotion(from, to){
+  const overlay = document.getElementById('modal-promotion');
+  const row = document.getElementById('promo-row');
+  row.innerHTML = '';
+  const color = game.turn();
+  ['q','r','b','n'].forEach(p=>{
+    const btn = document.createElement('button');
+    btn.textContent = GLYPH[color+p];
+    btn.addEventListener('click', ()=>{
+      overlay.classList.add('hidden');
+      finalizeMove(from, to, p);
+    });
+    row.appendChild(btn);
+  });
+  overlay.classList.remove('hidden');
+}
+function finalizeMove(from, to, promotion){
+  const moveObj = { from, to };
+  if(promotion) moveObj.promotion = promotion;
+  const result = game.move(moveObj);
+  if(!result) return;
+  lastMove = { from: result.from, to: result.to, san: result.san, color: result.color };
+  selectedSquare = null; legalTargets = [];
+  renderBoard();
+  updateStatusLine();
+
+  if(mode==='online'){
+    pushOnlineMove();
+  } else if(mode==='computer'){
+    if(!game.game_over() && game.turn() !== myColor){
+      setTimeout(triggerComputerMove, 450);
+    }
+  }
+  checkLocalGameOver();
+}
+
+/* ------------------------------ Status / text ------------------------------- */
+function updateStatusLine(){
+  const line = document.getElementById('status-line');
+  line.classList.remove('check');
+  let text = '';
+  const turnName = game.turn()==='w' ? 'White' : 'Black';
+
+  if(game.in_checkmate()){
+    text = 'Checkmate — ' + (turnName==='White'?'Black':'White') + ' wins';
+  } else if(game.in_stalemate()){
+    text = 'Stalemate — draw';
+  } else if(game.in_draw()){
+    text = 'Draw';
+  } else if(game.in_check()){
+    line.classList.add('check');
+    text = turnName + ' is in check';
+  } else if(mode==='computer'){
+    text = (game.turn()===myColor) ? 'Your move' : 'Computer is thinking…';
+  } else if(mode==='online'){
+    text = (game.turn()===myColor) ? 'Your move' : "Opponent's move";
+  } else {
+    text = turnName + ' to move';
+  }
+  line.innerHTML = (game.in_check() && !game.game_over() ? ICONS.alert : '') + '<span>'+text+'</span>';
+
+  const lm = document.getElementById('last-move-line');
+  if(lastMove){
+    const moverLabel = mode==='offline' ? (lastMove.color==='w'?'White':'Black')
+                       : mode==='computer' ? (lastMove.color===myColor? 'You' : 'Computer')
+                       : (lastMove.color===myColor? 'You' : 'Opponent');
+    lm.textContent = moverLabel + ' played ' + lastMove.from + ' → ' + lastMove.to + (lastMove.san? ' ('+lastMove.san+')':'');
+  } else {
+    lm.textContent = 'No moves played yet';
+  }
+}
+
+/* --------------------------------- Computer --------------------------------- */
+function evaluateBoard(g){
+  const values = { p:1, n:3, b:3.2, r:5, q:9, k:0 };
+  let score = 0;
+  g.board().forEach(row=>row.forEach(sq=>{
+    if(sq){ const v = values[sq.type]; score += (sq.color==='w') ? v : -v; }
+  }));
+  return score;
+}
+function pickComputerMove(g, compColor){
+  const moves = g.moves({ verbose:true });
+  if(!moves.length) return null;
+  let best = null;
+  let bestScore = compColor==='w' ? -Infinity : Infinity;
+  for(const m of moves){
+    g.move(m);
+    let score;
+    if(g.game_over()){
+      score = g.in_checkmate() ? (compColor==='w' ? 999 : -999) : 0;
+    } else {
+      const oppMoves = g.moves({ verbose:true });
+      let oppBest = compColor==='w' ? Infinity : -Infinity;
+      for(const om of oppMoves){
+        g.move(om);
+        const val = evaluateBoard(g);
+        if(compColor==='w'){ if(val < oppBest) oppBest = val; }
+        else { if(val > oppBest) oppBest = val; }
+        g.undo();
+      }
+      score = oppMoves.length ? oppBest : evaluateBoard(g);
+    }
+    g.undo();
+    if(compColor==='w'){ if(score > bestScore){ bestScore = score; best = m; } }
+    else { if(score < bestScore){ bestScore = score; best = m; } }
+  }
+  return best;
+}
+function triggerComputerMove(){
+  if(game.game_over()) return;
+  computerThinking = true;
+  updateStatusLine();
+  setTimeout(()=>{
+    const compColor = game.turn();
+    const m = pickComputerMove(game, compColor);
+    computerThinking = false;
+    if(m){
+      const result = game.move(m);
+      lastMove = { from: result.from, to: result.to, san: result.san, color: result.color };
+    }
+    renderBoard();
+    updateStatusLine();
+    checkLocalGameOver();
+  }, 350);
+}
+
+/* ---------------------------------- Online push ------------------------------ */
+function pushOnlineMove(){
+  if(!onlineGameId) return;
+  let status = 'active', winner = null, reason = null;
+  if(game.in_checkmate()){ status='finished'; winner = lastMove.color==='w' ? 'white':'black'; reason='checkmate'; }
+  else if(game.in_stalemate()){ status='finished'; winner=null; reason='stalemate'; }
+  else if(game.in_draw()){ status='finished'; winner=null; reason='draw'; }
+
+  db.collection('games').doc(onlineGameId).update({
+    fen: game.fen(),
+    turn: game.turn(),
+    lastMove: lastMove,
+    status, winner, reason,
+    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+  });
+}
+
+/* --------------------------------- Game over --------------------------------- */
+function checkLocalGameOver(){
+  if(mode==='online') return; // handled via Firestore snapshot
+  if(!game.game_over()) return;
+  let winner = null, reason = null;
+  if(game.in_checkmate()){ winner = lastMove.color==='w' ? 'white' : 'black'; reason='checkmate'; }
+  else if(game.in_stalemate()){ reason='stalemate'; }
+  else { reason='draw'; }
+  showGameOver(winner, reason);
+}
+function showGameOver(winner, reason){
+  const overlay = document.getElementById('modal-gameover');
+  const title = document.getElementById('gameover-title');
+  const sub = document.getElementById('gameover-sub');
+  const icon = document.getElementById('gameover-icon');
+  icon.innerHTML = winner ? ICONS.crownwin : ICONS.draw;
+  if(reason==='checkmate'){
+    title.textContent = 'Checkmate';
+    sub.textContent = (winner==='white'?'White':'Black') + ' wins';
+  } else if(reason==='resignation'){
+    title.textContent = 'Game over';
+    sub.textContent = (winner==='white'?'White':'Black') + ' wins by resignation';
+  } else if(reason==='stalemate'){
+    title.textContent = 'Stalemate'; sub.textContent = 'The game is a draw';
+  } else {
+    title.textContent = 'Draw'; sub.textContent = 'The game ended in a draw';
+  }
+  overlay.classList.remove('hidden');
+}
+document.getElementById('btn-back-to-menu').addEventListener('click', ()=>{
+  document.getElementById('modal-gameover').classList.add('hidden');
+  cleanupOnline();
+  showScreen('menu');
+});
+
+/* ----------------------------------- Resign ----------------------------------- */
+document.getElementById('btn-resign').addEventListener('click', async ()=>{
+  if(!confirm('Resign this game?')) return;
+  if(mode==='online' && onlineGameId){
+    const winner = myColor==='w' ? 'black' : 'white';
+    await db.collection('games').doc(onlineGameId).update({
+      status:'finished', winner, reason:'resignation',
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+  } else {
+    const winner = mode==='offline' ? (game.turn()==='w'?'black':'white') : (myColor==='w'?'black':'white');
+    showGameOver(winner, 'resignation');
+  }
+});
+
+/* -------------------------------------------------------------------------
+   Firestore security rules (paste into Firestore → Rules in your project):
+
+   rules_version = '2';
+   service cloud.firestore {
+     match /databases/{database}/documents {
+       match /users/{uid} {
+         allow read: if request.auth != null;
+         allow write: if request.auth != null && request.auth.uid == uid;
+       }
+       match /games/{code} {
+         allow read: if request.auth != null;
+         allow create: if request.auth != null && request.auth.uid == request.resource.data.whiteUid;
+         allow update: if request.auth != null &&
+           (request.auth.uid == resource.data.whiteUid || request.auth.uid == resource.data.blackUid ||
+            (resource.data.blackUid == null && request.auth.uid != resource.data.whiteUid));
+         allow delete: if request.auth != null && request.auth.uid == resource.data.whiteUid;
+       }
+     }
+   }
+   ------------------------------------------------------------------------- */
+</script>
+
+</body>
+</html>
